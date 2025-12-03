@@ -1,0 +1,238 @@
+KillTheDragon/
+├─ <canvas id="gameCanvas" width="800" height="600" style="display:none;"></canvas>
+<div id="menu">
+  <input type="text" id="playerName" placeholder="Nama Player">
+  <button id="maleBtn">Laki-laki</button>
+  <button id="femaleBtn">Perempuan</button>
+  <button id="startBtn">Start</button>
+</div>
+<div id="quizContainer" style="display:none;">
+  <p id="quizQuestion"></p>
+  <input type="text" id="quizAnswer">
+  <button id="submitQuiz">Submit</button>
+</div>
+├─ body {
+  margin:0;
+  background-color:#000;
+  color:white;
+  font-family: Arial, sans-serif;
+  text-align:center;
+}
+
+#menu, #quizContainer {
+  position:absolute;
+  top:50%;
+  left:50%;
+  transform:translate(-50%,-50%);
+  background:rgba(0,0,0,0.8);
+  padding:20px;
+  border-radius:10px;
+}
+
+button {
+  margin:5px;
+  padding:10px 20px;
+  font-size:16px;
+  cursor:pointer;
+}
+└─ const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+// Player
+let player = {
+  x: 400,
+  y: 500,
+  lives:3,
+  attack:1,
+  defense:0,
+  name:"",
+  gender:"male",
+  sprite:null,
+  inventory:[]
+};
+
+// Placeholder sprite online
+const maleSprite = "https://opengameart.org/sites/default/files/robot_male_0.png";
+const femaleSprite = "https://opengameart.org/sites/default/files/robot_female_0.png";
+
+// Music & sound
+const bgMusic = new Audio("https://www.soundhelix.com/examples/mp3/SoundHelix-Song-1.mp3");
+bgMusic.loop = true;
+bgMusic.volume = 0.3;
+
+// Menu buttons
+const menu = document.getElementById("menu");
+document.getElementById("maleBtn").addEventListener("click",()=>{player.gender="male";});
+document.getElementById("femaleBtn").addEventListener("click",()=>{player.gender="female";});
+
+document.getElementById("startBtn").addEventListener("click",()=>{
+  player.name = document.getElementById("playerName").value || "Player";
+  player.sprite = player.gender==="male"?maleSprite:femaleSprite;
+  menu.style.display="none";
+  canvas.style.display="block";
+  bgMusic.play();
+  gameLoop();
+});
+
+// Monsters + quiz
+let monsters = [
+  {name:"Goblin", x:200, y:300, quiz:["Ibu kota Indonesia?","Sila ke-2 Pancasila?"], defeated:false, reward:"Pedang"},
+  {name:"Skeleton", x:600, y:300, quiz:["Apa itu algoritma?","Contoh teknologi handphone?"], defeated:false, reward:"Perisai"}
+];
+
+// Peri collect system
+let fairies = [
+  {name:"Peri1", x:150, y:150, rescued:false},
+  {name:"Peri2", x:650, y:150, rescued:false},
+  {name:"Peri3", x:150, y:450, rescued:false},
+  {name:"Peri4", x:650, y:450, rescued:false},
+  {name:"Peri5", x:400, y:300, rescued:false}
+];
+
+// Boss Naga
+let boss = {
+  x:400,
+  y:50,
+  lives:3,
+  quiz:["HOTS1: Teknologi apa yg mempermudah komunikasi?","HOTS2: Bahaya handphone bagi kesehatan?","HOTS3: Algoritma sorting apa yg efisien?","HOTS4: Cara menjaga privasi data?","HOTS5: Contoh perangkat lunak edukasi?"],
+  defeated:false
+};
+
+// Quiz system
+const quizContainer = document.getElementById("quizContainer");
+const quizQuestion = document.getElementById("quizQuestion");
+const quizAnswer = document.getElementById("quizAnswer");
+const submitQuiz = document.getElementById("submitQuiz");
+let currentMonster = null;
+let bossQuizIndex=0;
+
+// Draw everything
+function draw(){
+  ctx.clearRect(0,0,canvas.width,canvas.height);
+  
+  // Player
+  const img = new Image();
+  img.src = player.sprite;
+  ctx.drawImage(img, player.x, player.y, 32,32);
+  
+  // Monsters
+  monsters.forEach(m=>{
+    if(!m.defeated){
+      const mImg = new Image();
+      if(m.name==="Goblin") mImg.src="https://opengameart.org/sites/default/files/goblin_0.png";
+      else if(m.name==="Skeleton") mImg.src="https://opengameart.org/sites/default/files/skeleton_0.png";
+      ctx.drawImage(mImg, m.x, m.y,32,32);
+    }
+  });
+  
+  // Fairies
+  fairies.forEach(f=>{
+    if(!f.rescued){
+      const fImg = new Image();
+      fImg.src="https://opengameart.org/sites/default/files/fairy_0.png";
+      ctx.drawImage(fImg, f.x, f.y,32,32);
+    }
+  });
+  
+  // Boss
+  if(!boss.defeated){
+    const bImg = new Image();
+    bImg.src="https://opengameart.org/sites/default/files/dragon_0.png";
+    ctx.drawImage(bImg, boss.x, boss.y,64,64);
+  }
+  
+  // Lives & Inventory
+  ctx.fillStyle="white";
+  ctx.font="18px Arial";
+  ctx.fillText("Lives: "+player.lives,10,20);
+  ctx.fillText("Inventory: "+player.inventory.join(", "),10,40);
+}
+
+// Game loop
+function gameLoop(){
+  draw();
+  checkEncounters();
+  requestAnimationFrame(gameLoop);
+}
+
+// Movement
+document.addEventListener("keydown",(e)=>{
+  if(e.key==="ArrowUp") player.y-=5;
+  if(e.key==="ArrowDown") player.y+=5;
+  if(e.key==="ArrowLeft") player.x-=5;
+  if(e.key==="ArrowRight") player.x+=5;
+});
+
+// Check encounters
+function checkEncounters(){
+  monsters.forEach(m=>{
+    if(!m.defeated && Math.abs(player.x - m.x)<32 && Math.abs(player.y - m.y)<32){
+      startQuiz(m);
+    }
+  });
+  fairies.forEach(f=>{
+    if(!f.rescued && Math.abs(player.x - f.x)<32 && Math.abs(player.y - f.y)<32){
+      f.rescued=true;
+      alert("Kamu menolong "+f.name+"!");
+    }
+  });
+  if(!boss.defeated && Math.abs(player.x - boss.x)<50 && Math.abs(player.y - boss.y)<50){
+    startBossQuiz();
+  }
+}
+
+// Start quiz with monster
+function startQuiz(monster){
+  currentMonster=monster;
+  quizContainer.style.display="block";
+  quizQuestion.innerText=monster.quiz[0];
+}
+
+// Start boss fight
+function startBossQuiz(){
+  currentMonster=null;
+  quizContainer.style.display="block";
+  quizQuestion.innerText=boss.quiz[bossQuizIndex];
+}
+
+// Submit quiz answer
+submitQuiz.addEventListener("click",()=>{
+  const ans = quizAnswer.value.trim().toLowerCase();
+  quizAnswer.value="";
+
+  if(currentMonster){
+    currentMonster.defeated=true;
+    player.inventory.push(currentMonster.reward);
+    alert("Monster defeated! Mendapat "+currentMonster.reward);
+    quizContainer.style.display="none";
+  } else if(bossQuizIndex<boss.quiz.length){
+    player.lives--;
+    if(player.lives<=0){
+      alert("Game Over! Kamu kalah melawan naga!");
+      location.reload();
+    } else {
+      bossQuizIndex++;
+      if(bossQuizIndex>=boss.quiz.length){
+        boss.defeated=true;
+        quizContainer.style.display="none";
+
+        // Ending
+        let allFairiesSaved = fairies.every(f=>f.rescued);
+        if(allFairiesSaved && player.lives===3){
+          alert("🎉 Secret Ending 1! Kamu menang sempurna, semua peri selamat, nyawa penuh!");
+        } else if(allFairiesSaved){
+          alert("😊 Happy Ending! Semua peri selamat dan naga dikalahkan!");
+        } else if(player.lives<3){
+          alert("🙂 Normal Ending! Naga berhasil dikalahkan tapi beberapa nyawa hilang.");
+        }
+
+        // Secret Ending 2: lokasi rahasia
+        if(player.x>700 && player.y>500){
+          alert("✨ Secret Ending 2! Kamu menemukan lokasi rahasia sebelum boss!");
+        }
+      } else {
+        quizQuestion.innerText=boss.quiz[bossQuizIndex];
+      }
+    }
+  }
+});
